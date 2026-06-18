@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Зарплата — учёт дохода</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #08080a;
+    --glass: rgba(255, 255, 255, 0.03);
+    --glass-strong: rgba(255, 255, 255, 0.06);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.12);
+    --text: #f5f5f7;
+    --text-dim: #8e8e93;
+    --text-mute: #636366;
+    --accent: #ffffff;
+    --radius: 18px;
+    --radius-sm: 12px;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    background: var(--bg);
+    background-image: radial-gradient(circle at 50% -20%, rgba(40, 40, 45, 0.8), transparent 60%);
+    color: var(--text);
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    font-weight: 400;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 480px; margin: 0 auto; min-height: 100vh; padding: 14px 16px 120px; position: relative;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .header {
+    display: flex; align-items: center; justify-content: space-between; padding: 12px 4px 20px;
+  }
+  .header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+  .header .subtitle { font-size: 14px; color: var(--text-dim); margin-top: 6px; font-weight: 500; }
+
+  .glass {
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(120%);
+    -webkit-backdrop-filter: blur(20px) saturate(120%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Виджет за сегодня */
+  .today-widget {
+    padding: 24px; margin-bottom: 12px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border-strong);
+  }
+  .tw-top {
+    display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;
+  }
+  .label {
+    font-size: 12px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .time-now {
+    font-size: 13px; color: var(--text-dim); font-weight: 500; font-family: 'Space Grotesk', sans-serif;
+  }
+  .amount {
+    font-family: 'Space Grotesk', sans-serif; font-size: 44px; font-weight: 600; letter-spacing: -0.03em; line-height: 1;
+    color: var(--text);
+  }
+  .amount .suffix {
+    font-size: 20px; color: var(--text-dim); font-family: 'Manrope', sans-serif; font-weight: 500; margin-left: 4px;
+  }
+  .dayoff-msg {
+    font-size: 28px; font-weight: 600; color: var(--text); margin: 12px 0;
+  }
+
+  /* Прогресс-бары */
+  .progress { margin-top: 20px; }
+  .progress-bar {
+    height: 6px; background: rgba(255, 255, 255, 0.06); border-radius: 3px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: rgba(255, 255, 255, 0.8); border-radius: 3px;
+    transition: width 0.5s linear;
+  }
+  .progress-text {
+    display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; color: var(--text-dim); font-weight: 500;
+  }
+
+  /* Виджет за месяц */
+  .month-widget {
+    padding: 20px 24px; margin-bottom: 12px;
+  }
+  .mw-row {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+  }
+  .mw-row:last-of-type { margin-bottom: 0; }
+  .mw-label { font-size: 15px; color: var(--text-dim); font-weight: 500; }
+  .mw-val { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; color: var(--text); }
+  .mw-val.possible { color: var(--text-dim); }
+
+  /* Календарь */
+  .calendar-card { padding: 8px 16px 16px; margin-bottom: 12px; }
+  .calendar-header {
+    display: flex; align-items: center; justify-content: space-between; padding: 12px 4px;
+  }
+  .month-name { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .cal-nav { display: flex; gap: 8px; }
+  .cal-nav button {
+    width: 32px; height: 32px; border-radius: 50%; background: var(--glass-strong);
+    border: 1px solid var(--border); color: var(--text);
+    display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.15s, background 0.2s;
+  }
+  .cal-nav button:active { transform: scale(0.9); background: rgba(255, 255, 255, 0.1); }
+  .cal-nav button svg { width: 14px; height: 14px; }
+
+  .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 8px; padding: 0 4px; }
+  .weekdays div { text-align: center; font-size: 11px; color: var(--text-mute); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0 4px; }
+  .day {
+    aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; position: relative; cursor: pointer; transition: transform 0.15s, background 0.2s;
+    background: transparent; border: 1px solid transparent; font-family: 'Space Grotesk', sans-serif; color: var(--text);
+  }
+  .day.empty { background: transparent; cursor: default; }
+  .day.work { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .day.work.custom { border-style: dashed; border-color: rgba(255, 255, 255, 0.3); }
+  .day.dayoff { color: var(--text-mute); }
+  .day.sick { background: rgba(255, 159, 64, 0.08); border-color: rgba(255, 159, 64, 0.2); color: #ff9f40; }
+  .day.vacation { background: rgba(175, 82, 222, 0.08); border-color: rgba(175, 82, 222, 0.2); color: #af52de; }
+  .day.today { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.9); }
+  .day:not(.empty):active { transform: scale(0.9); }
+  .day .dots { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); display: flex; gap: 3px; }
+  .day .dot { width: 4px; height: 4px; border-radius: 50%; }
+  .day .dot.advance { background: #98989d; }
+  .day .dot.salary { background: #ffffff; }
+
+  /* Онбординг */
+  .onboarding-card { padding: 24px 20px; margin-bottom: 12px; }
+  .onboarding-card h2 { font-size: 18px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.01em; }
+  .desc { font-size: 13px; color: var(--text-dim); margin-bottom: 16px; line-height: 1.5; }
+
+  .option-group { display: flex; flex-direction: column; gap: 8px; }
+  .option {
+    padding: 14px 16px; background: var(--glass-strong); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .option:active { transform: scale(0.98); }
+  .option.selected { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.3); }
+  .option .label { font-size: 15px; font-weight: 600; }
+  .option .sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .check {
+    width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--text-mute);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+  }
+  .option.selected .check { background: #fff; border-color: #fff; }
+  .option.selected .check::after {
+    content: ''; width: 6px; height: 10px; border: solid #08080a; border-width: 0 2px 2px 0;
+    transform: rotate(45deg) translate(-1px, -1px);
+  }
+
+  .input-group { margin-top: 16px; }
+  .form-label {
+    display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 8px;
+    text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600;
+  }
+  .input, select.input {
+    width: 100%; padding: 14px 16px; background: var(--glass-strong); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text); font-size: 16px; font-family: inherit;
+    font-weight: 500; outline: none; transition: border-color 0.2s, background 0.2s;
+    appearance: none; -webkit-appearance: none;
+  }
+  input[type="time"].input, input[type="number"].input { color-scheme: dark; }
+  select.input {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 16px center; padding-right: 44px;
+  }
+  select.input option { background: #1c1c1e; color: #fff; }
+  .input:focus { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.04); }
+
+  .time-row { display: flex; gap: 10px; align-items: center; }
+  .time-arrow { color: var(--text-mute); font-size: 18px; }
+  .time-row .input-group { flex: 1; margin-top: 0; }
+
+  .checkbox-row {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--glass-strong);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
+    transition: all 0.2s; margin-top: 14px;
+  }
+  .checkbox-row:active { transform: scale(0.98); }
+  .checkbox {
+    width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--text-mute);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+  }
+  .checkbox.checked { background: #fff; border-color: #fff; }
+  .checkbox.checked::after {
+    content: ''; width: 6px; height: 10px; border: solid #08080a; border-width: 0 2px 2px 0;
+    transform: rotate(45deg) translate(-1px, -1px);
+  }
+  .cb-label { font-size: 14px; font-weight: 500; flex: 1; color: var(--text); }
+
+  .btn {
+    width: 100%; padding: 16px; border-radius: var(--radius-sm); border: none;
+    font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: transform 0.15s, opacity 0.2s, background 0.2s; letter-spacing: -0.01em;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: #ffffff; color: #08080a; }
+  .btn-ghost { background: var(--glass-strong); border: 1px solid var(--border-strong); color: var(--text); }
+  .btn-danger { background: rgba(255, 69, 58, 0.1); border: 1px solid rgba(255, 69, 58, 0.3); color: #ff453a; }
+
+  /* Навигация */
+  .bottom-nav {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    width: calc(100% - 32px); max-width: 448px; padding: 8px;
+    display: flex; justify-content: space-around; z-index: 100;
+    background: rgba(20, 20, 22, 0.8);
+    backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%);
+    border: 1px solid var(--border-strong); border-radius: 20px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+  .nav-btn {
+    flex: 1; padding: 10px 6px; background: transparent; border: none; color: var(--text-mute);
+    display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+    border-radius: 12px; transition: all 0.25s; font-family: inherit;
+  }
+  .nav-btn span { font-size: 10px; font-weight: 600; }
+  .nav-btn svg { width: 22px; height: 22px; }
+  .nav-btn.active { color: var(--text); background: rgba(255,255,255,0.08); }
+
+  /* Модалки */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px); display: none; align-items: flex-end; justify-content: center;
+    z-index: 200; padding: 16px;
+  }
+  .modal-backdrop.active { display: flex; animation: fadeIn 0.2s ease; }
+  .modal {
+    width: 100%; max-width: 448px; padding: 24px;
+    background: rgba(28, 28, 30, 0.95); backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px); border: 1px solid var(--border-strong);
+    border-radius: 24px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); opacity: 0.5; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .modal h3 { font-size: 20px; font-weight: 700; margin-bottom: 4px; letter-spacing: -0.02em; }
+  .modal-date { font-size: 13px; color: var(--text-dim); margin-bottom: 20px; }
+
+  .day-type-btn {
+    width: 100%; padding: 14px 14px; margin-bottom: 8px; background: var(--glass-strong);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text);
+    font-family: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 14px;
+    cursor: pointer; transition: all 0.18s; text-align: left;
+  }
+  .day-type-btn:active { transform: scale(0.98); }
+  .day-type-btn.active { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.08); }
+  .icon-circle {
+    width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 18px; background: rgba(255,255,255,0.06);
+  }
+  .info { flex: 1; }
+  .info .t { font-size: 14px; font-weight: 700; color: var(--text); }
+  .info .d { font-size: 11px; color: var(--text-dim); margin-top: 2px; font-weight: 500; }
+
+  .custom-time-block {
+    margin-top: 10px; padding: 16px; background: var(--glass); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); display: none;
+  }
+  .custom-time-block.active { display: block; animation: fadeIn 0.3s ease; }
+
+  /* Статистика */
+  .stat-card { padding: 22px 24px; margin-bottom: 12px; }
+  .stat-value { font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--text); }
+  .stat-sub { font-size: 13px; color: var(--text-dim); margin-top: 8px; }
+
+  .payout-item { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--border); }
+  .payout-item:last-child { border-bottom: none; padding-bottom: 4px; }
+  .payout-item:first-child { padding-top: 4px; }
+  .payout-item .type { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .badge { width: 8px; height: 8px; border-radius: 50%; }
+  .badge.advance { background: #98989d; }
+  .badge.salary { background: #ffffff; }
+  .date { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+  .sum { font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; color: var(--text); }
+
+  .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+  .settings-row:last-child { border-bottom: none; padding-bottom: 4px; }
+  .settings-row:first-child { padding-top: 4px; }
+  .key { font-size: 14px; color: var(--text-dim); flex-shrink: 0; }
+  .val { font-size: 14px; font-weight: 600; text-align: right; color: var(--text); }
+
+  .section-title { font-size: 11px; font-weight: 700; color: var(--text-mute); text-transform: uppercase; letter-spacing: 0.12em; margin: 18px 6px 10px; }
+
+  .toast {
+    position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px);
+    padding: 12px 22px; background: rgba(40, 40, 42, 0.95); backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-strong); border-radius: 14px;
+    font-size: 13px; font-weight: 600; z-index: 300; opacity: 0; transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px 16px 0; font-size: 11px; color: var(--text-dim); }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ОНБОРДИНГ -->
+  <div id="screen-onboarding" class="screen">
+    <div class="header">
+      <div>
+        <h1 id="onb-title">Настройка</h1>
+        <div class="subtitle" id="onb-subtitle">Заполните базовые данные — это займёт минуту</div>
+      </div>
+    </div>
+
+    <div class="glass onboarding-card">
+      <h2>Тип оплаты</h2>
+      <div class="desc">Как вы получаете зарплату?</div>
+      <div class="option-group">
+        <div class="option" data-pay-type="hourly">
+          <div><div class="label">Почасовая</div><div class="sub">Ставка за час работы</div></div>
+          <div class="check"></div>
+        </div>
+        <div class="option" data-pay-type="shift">
+          <div><div class="label">Посменная</div><div class="sub">Ставка за смену</div></div>
+          <div class="check"></div>
+        </div>
+        <div class="option" data-pay-type="salary">
+          <div><div class="label">Оклад</div><div class="sub">Фиксированная сумма в месяц</div></div>
+          <div class="check"></div>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="form-label" id="rate-label">Ставка за час (₽)</label>
+        <input type="number" class="input" id="rate-input" placeholder="например, 500" inputmode="numeric">
+      </div>
+    </div>
+
+    <div class="glass onboarding-card" id="schedule-card"></div>
+
+    <div class="glass onboarding-card">
+      <h2>Рабочий день</h2>
+      <div class="desc">Время работы и обеденный перерыв</div>
+      
+      <div class="form-label">Время работы</div>
+      <div class="time-row" style="margin-bottom: 14px;">
+        <div class="input-group" style="margin-top:0">
+          <input type="time" class="input" id="work-start" value="09:00">
+        </div>
+        <div class="time-arrow">→</div>
+        <div class="input-group" style="margin-top:0">
+          <input type="time" class="input" id="work-end" value="18:00">
+        </div>
+      </div>
+
+      <div class="checkbox-row" id="lunch-checkbox-row" style="margin-top:0">
+        <div class="checkbox" id="lunch-checkbox"></div>
+        <div class="cb-label">Есть обеденный перерыв</div>
+      </div>
+
+      <div id="lunch-time-wrapper" style="display:none; margin-top:14px">
+        <div class="form-label">Время обеда</div>
+        <div class="time-row">
+          <div class="input-group" style="margin-top:0">
+            <input type="time" class="input" id="lunch-start" value="13:00">
+          </div>
+          <div class="time-arrow">→</div>
+          <div class="input-group" style="margin-top:0">
+            <input type="time" class="input" id="lunch-end" value="14:00">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass onboarding-card">
+      <h2>Даты выплат</h2>
+      <div class="desc">Когда приходят аванс и зарплата?</div>
+      <div class="checkbox-row" id="advance-checkbox-row">
+        <div class="checkbox" id="advance-checkbox"></div>
+        <div class="cb-label">Выплачивается аванс</div>
+      </div>
+      <div class="input-group" id="advance-day-wrapper" style="display:none">
+        <label class="form-label">Число выплаты аванса</label>
+        <select class="input" id="advance-day-select"></select>
+      </div>
+      <div class="input-group">
+        <label class="form-label">Число выплаты зарплаты</label>
+        <select class="input" id="salary-day-select"></select>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="onboarding-save" style="margin-top:6px">Сохранить и начать</button>
+  </div>
+
+  <!-- ГЛАВНЫЙ ЭКРАН -->
+  <div id="screen-calendar" class="screen">
+    <div class="header">
+      <div>
+        <h1>Сегодня</h1>
+        <div class="subtitle" id="today-subtitle">Отмечайте дни и следите за доходом</div>
+      </div>
+    </div>
+
+    <div class="glass today-widget" id="today-widget"></div>
+
+    <div class="glass month-widget">
+      <div class="mw-row">
+        <span class="mw-label">Заработано в этом месяце</span>
+        <span class="mw-val" id="mw-earned">0 ₽</span>
+      </div>
+      <div class="mw-row">
+        <span class="mw-label">Могу заработать всего</span>
+        <span class="mw-val possible" id="mw-possible">0 ₽</span>
+      </div>
+      <div class="progress" style="margin-top:14px">
+        <div class="progress-bar"><div class="progress-fill" id="mw-progress" style="width:0%;"></div></div>
+      </div>
+    </div>
+
+    <div class="glass calendar-card">
+      <div class="calendar-header">
+        <div class="month-name" id="cal-month-name">Январь 2025</div>
+        <div class="cal-nav">
+          <button id="cal-prev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+          <button id="cal-next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+        </div>
+      </div>
+      <div class="weekdays">
+        <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+      </div>
+      <div class="days" id="cal-days"></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(255,255,255,0.2)"></div>Рабочий</div>
+        <div class="legend-item"><div class="legend-dot" style="background:transparent; border: 1px dashed #fff;"></div>Особый график</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(255,159,64,0.6)"></div>Больничный</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(175,82,222,0.6)"></div>Отпуск</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#98989d"></div>Аванс</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fff"></div>ЗП</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- СТАТИСТИКА -->
+  <div id="screen-stats" class="screen">
+    <div class="header">
+      <div><h1>Статистика</h1><div class="subtitle">Доход и предстоящие выплаты</div></div>
+    </div>
+
+    <div class="glass calendar-card" style="padding:12px 16px;margin-bottom:12px">
+      <div class="calendar-header" style="padding:4px 4px">
+        <div class="month-name" id="stats-month-name">Январь 2025</div>
+        <div class="cal-nav">
+          <button id="stats-prev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+          <button id="stats-next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass stat-card">
+      <div class="label">Заработано за месяц</div>
+      <div class="stat-value" id="stats-earned">0 ₽</div>
+      <div class="stat-sub" id="stats-plan">из 0 ₽ план</div>
+      <div class="progress">
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+        <div class="progress-text" id="progress-text">
+          <span>Отработано 0 из 0 дней</span><span>0%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Ближайшие выплаты</div>
+    <div class="glass stat-card" id="payouts-list"></div>
+  </div>
+
+  <!-- НАСТРОЙКИ -->
+  <div id="screen-settings" class="screen">
+    <div class="header">
+      <div><h1>Настройки</h1><div class="subtitle">Параметры учёта зарплаты</div></div>
+    </div>
+    <div id="settings-content"></div>
+  </div>
+
+</div>
+
+<nav class="bottom-nav" id="bottom-nav" style="display:none">
+  <button class="nav-btn active" data-page="calendar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+    <span>Главная</span>
+  </button>
+  <button class="nav-btn" data-page="stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+    <span>Статистика</span>
+  </button>
+  <button class="nav-btn" data-page="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+    <span>Настройки</span>
+  </button>
+</nav>
+
+<div class="modal-backdrop" id="day-modal">
+  <div class="modal">
+    <h3>Редактор дня</h3>
+    <div class="modal-date" id="day-modal-date"></div>
+    
+    <button class="day-type-btn" data-type="work">
+      <div class="icon-circle">💼</div>
+      <div class="info"><div class="t">Рабочий день</div><div class="d">Засчитывается в доход</div></div>
+    </button>
+    
+    <div class="custom-time-block" id="custom-time-block">
+      <div class="checkbox-row" id="custom-time-toggle" style="margin-top:0; background:transparent; border:none; padding:0 0 10px 0;">
+        <div class="checkbox" id="custom-time-checkbox"></div>
+        <div class="cb-label">Изменить часы для этого дня</div>
+      </div>
+      <div id="custom-time-inputs" style="display:none">
+        <div class="form-label">Время работы</div>
+        <div class="time-row" style="margin-bottom:10px;">
+          <input type="time" class="input" id="custom-work-start">
+          <div class="time-arrow">→</div>
+          <input type="time" class="input" id="custom-work-end">
+        </div>
+        <div class="checkbox-row" id="custom-lunch-toggle" style="margin-top:0">
+          <div class="checkbox" id="custom-lunch-checkbox"></div>
+          <div class="cb-label">Обед</div>
+        </div>
+        <div id="custom-lunch-inputs" style="display:none; margin-top:10px">
+          <div class="form-label">Время обеда</div>
+          <div class="time-row">
+            <input type="time" class="input" id="custom-lunch-start">
+            <div class="time-arrow">→</div>
+            <input type="time" class="input" id="custom-lunch-end">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="day-type-btn" data-type="dayoff">
+      <div class="icon-circle">🛌</div>
+      <div class="info"><div class="t">Выходной</div><div class="d">Не оплачивается</div></div>
+    </button>
+    <button class="day-type-btn" data-type="sick">
+      <div class="icon-circle">🤒</div>
+      <div class="info"><div class="t">Больничный</div><div class="d">Не засчитывается в доход</div></div>
+    </button>
+    <button class="day-type-btn" data-type="vacation">
+      <div class="icon-circle">🌴</div>
+      <div class="info"><div class="t">Отпуск</div><div class="d">Не засчитывается в доход</div></div>
+    </button>
+    
+    <button class="btn btn-primary" id="day-modal-save" style="margin-top:16px">Сохранить</button>
+    <button class="btn btn-ghost" id="day-modal-close" style="margin-top:8px">Отмена</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="confirm-modal">
+  <div class="modal">
+    <h3>Сбросить все данные?</h3>
+    <div class="modal-date">Настройки и отмеченные дни будут удалены без возможности восстановления.</div>
+    <button class="btn btn-danger" id="confirm-yes" style="margin-bottom:8px">Да, сбросить</button>
+    <button class="btn btn-ghost" id="confirm-no">Отмена</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ============= КОНСТАНТЫ =============
+  const STORAGE_KEY = 'salary_tracker_v2';
+  const MONTHS_NOM = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+
+  const state = {
+    settings: null,
+    customDays: {},
+    currentMonth: new Date(),
+    statsMonth: new Date(),
+    currentPage: 'onboarding',
+    editingMode: false,
+    onboardingData: null,
+    selectedDate: null
+  };
+
+  // ============= ХРАНИЛИЩЕ =============
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      state.settings = data.settings;
+      state.customDays = data.customDays || {};
+      return !!state.settings;
+    } catch(e) { return false; }
+  }
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      settings: state.settings,
+      customDays: state.customDays
+    }));
+  }
+
+  // ============= ДАТЫ И ВРЕМЯ =============
+  function formatDateKey(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  function isSameDate(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+  function daysInMonth(year, month) { return new Date(year, month + 1, 0).getDate(); }
+  function getSalaryDayNumber(settings, year, month) {
+    return settings.salaryDay === 'end' ? daysInMonth(year, month) : Math.min(settings.salaryDay, daysInMonth(year, month));
+  }
+  function timeToMinutes(t) {
+    if (!t) return 0;
+    const [h, m] = t.split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  // ============= ГРАФИК И ТИПЫ ДНЕЙ =============
+  function isWorkDayBySchedule(date, settings) {
+    const schedule = settings.schedule;
+    if (schedule === '5/2') {
+      const day = date.getDay();
+      return day >= 1 && day <= 5;
+    }
+    if (schedule === '2/2' || schedule === '1/3') {
+      const yearStart = new Date(date.getFullYear(), 0, 1);
+      const daysSince = Math.floor((date - yearStart) / 86400000);
+      const cycleDay = ((daysSince % 4) + 4) % 4;
+      if (schedule === '2/2') return cycleDay < 2;
+      if (schedule === '1/3') return cycleDay === 0;
+    }
+    if (schedule === 'custom') return false;
+    return false;
+  }
+  
+  function getDayData(date) {
+    const key = formatDateKey(date);
+    const custom = state.customDays[key];
+    const defaultType = isWorkDayBySchedule(date, state.settings) ? 'work' : 'dayoff';
+    
+    if (!custom) return { type: defaultType, ...state.settings };
+    
+    return {
+      type: custom.type,
+      workStart: custom.workStart || state.settings.workStart,
+      workEnd: custom.workEnd || state.settings.workEnd,
+      hasLunch: custom.hasLunch !== undefined ? custom.hasLunch : state.settings.hasLunch,
+      lunchStart: custom.lunchStart || state.settings.lunchStart,
+      lunchEnd: custom.lunchEnd || state.settings.lunchEnd
+    };
+  }
+
+  function getDayType(date) { return getDayData(date).type; }
+
+  function countWorkDaysInMonth(year, month) {
+    const dim = daysInMonth(year, month);
+    let count = 0;
+    for (let d = 1; d <= dim; d++) {
+      if (getDayType(new Date(year, month, d)) === 'work') count++;
+    }
+    return count;
+  }
+
+  // ============= РАСЧЁТ ЗАРПЛАТЫ =============
+  function calculateWorkHours(data) {
+    if (data.type !== 'work') return 0;
+    let start = timeToMinutes(data.workStart);
+    let end = timeToMinutes(data.workEnd);
+    if (end < start) end += 24 * 60;
+    let total = end - start;
+    if (data.hasLunch) {
+      let lStart = timeToMinutes(data.lunchStart);
+      let lEnd = timeToMinutes(data.lunchEnd);
+      if (lEnd < lStart) lEnd += 24 * 60;
+      total -= (lEnd - lStart);
+    }
+    return Math.max(0, total / 60);
+  }
+
+  function calculateMonthPlan(year, month) {
+    const s = state.settings;
+    const workDays = countWorkDaysInMonth(year, month);
+    if (s.paymentType === 'hourly') {
+      let totalHours = 0;
+      for (let d = 1; d <= daysInMonth(year, month); d++) {
+        const data = getDayData(new Date(year, month, d));
+        if (data.type === 'work') totalHours += calculateWorkHours(data);
+      }
+      return totalHours * s.rate;
+    }
+    if (s.paymentType === 'shift') return workDays * s.rate;
+    return s.rate;
+  }
+
+  function calculateEarnedToDate(year, month, upToDate) {
+    const s = state.settings;
+    let workDaysPassed = 0;
+    let totalHoursPassed = 0;
+    
+    for (let d = 1; d <= upToDate.getDate(); d++) {
+      const data = getDayData(new Date(year, month, d));
+      if (data.type === 'work') {
+        workDaysPassed++;
+        totalHoursPassed += calculateWorkHours(data);
+      }
+    }
+    
+    if (s.paymentType === 'hourly') return totalHoursPassed * s.rate;
+    if (s.paymentType === 'shift') return workDaysPassed * s.rate;
+    
+    const total = countWorkDaysInMonth(year, month);
+    return total > 0 ? (workDaysPassed / total) * s.rate : 0;
+  }
+
+  function calculateTodayProgress(date) {
+    const data = getDayData(date);
+    if (data.type !== 'work') return { isWork: false, type: data.type };
+    
+    const s = state.settings;
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    
+    const startMins = timeToMinutes(data.workStart);
+    let endMins = timeToMinutes(data.workEnd);
+    if (endMins < startMins) endMins += 24 * 60;
+    
+    let totalWorkMins = endMins - startMins;
+    let lunchMins = 0;
+    if (data.hasLunch) {
+      let lStart = timeToMinutes(data.lunchStart);
+      let lEnd = timeToMinutes(data.lunchEnd);
+      if (lEnd < lStart) lEnd += 24 * 60;
+      lunchMins = lEnd - lStart;
+      totalWorkMins -= lunchMins;
+    }
+    
+    let elapsed = 0;
+    if (nowMins < startMins) {
+      elapsed = 0;
+    } else if (nowMins >= endMins) {
+      elapsed = totalWorkMins;
+    } else {
+      elapsed = nowMins - startMins;
+      if (data.hasLunch && nowMins > timeToMinutes(data.lunchStart)) {
+        let lStart = timeToMinutes(data.lunchStart);
+        let lEnd = timeToMinutes(data.lunchEnd);
+        if (nowMins >= lEnd) {
+          elapsed -= lunchMins;
+        } else {
+          elapsed -= (nowMins - lStart);
+        }
+      }
+    }
+    
+    const progress = totalWorkMins > 0 ? Math.min(100, (elapsed / totalWorkMins) * 100) : 0;
+    
+    let dailyEarned = 0;
+    if (s.paymentType === 'hourly') {
+      const hours = totalWorkMins / 60;
+      dailyEarned = hours * s.rate;
+    } else if (s.paymentType === 'shift') {
+      dailyEarned = s.rate;
+    } else if (s.paymentType === 'salary') {
+      const totalWorkDays = countWorkDaysInMonth(date.getFullYear(), date.getMonth());
+      dailyEarned = totalWorkDays > 0 ? s.rate / totalWorkDays : 0;
+    }
+    
+    const earnedNow = (progress / 100) * dailyEarned;
+    const remainingMins = Math.max(0, totalWorkMins - elapsed);
+    
+    return { isWork: true, progress, earnedNow, dailyEarned, remainingMins, startMins, endMins };
+  }
+
+  function formatMoney(amount) { return Math.round(amount).toLocaleString('ru-RU') + ' ₽'; }
+
+  // ============= ИНИЦИАЛИЗАЦИЯ =============
+  function initApp() {
+    populateDaySelects();
+    setupNavigation();
+    setupModals();
+    setupOnboardingHandlers();
+    if (loadData()) {
+      showScreen('calendar');
+      startTodayTimer();
+    } else {
+      state.editingMode = false;
+      setupOnboarding();
+      showScreen('onboarding');
+    }
+  }
+
+  function startTodayTimer() {
+    setInterval(() => {
+      if (state.currentPage === 'calendar') renderTodayWidget();
+    }, 60000);
+  }
+
+  function showScreen(name) {
+    state.currentPage = name;
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(`screen-${name}`).classList.add('active');
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    const navBtn = document.querySelector(`.nav-btn[data-page="${name}"]`);
+    if (navBtn) navBtn.classList.add('active');
+
+    document.getElementById('bottom-nav').style.display = (name === 'onboarding') ? 'none' : 'flex';
+
+    if (name === 'calendar') { renderCalendar(); renderTodayWidget(); }
+    else if (name === 'stats') renderStats();
+    else if (name === 'settings') renderSettings();
+  }
+
+  // ============= ОНБОРДИНГ =============
+  function setupOnboarding() {
+    const s = state.settings || {};
+    state.onboardingData = {
+      paymentType: s.paymentType || 'hourly',
+      rate: s.rate || '',
+      schedule: s.schedule || '5/2',
+      workStart: s.workStart || '09:00',
+      workEnd: s.workEnd || '18:00',
+      hasLunch: s.hasLunch !== undefined ? s.hasLunch : true,
+      lunchStart: s.lunchStart || '13:00',
+      lunchEnd: s.lunchEnd || '14:00',
+      hasAdvance: s.advanceDay !== null && s.advanceDay !== undefined,
+      advanceDay: s.advanceDay || 20,
+      salaryDay: s.salaryDay || 'end'
+    };
+    document.getElementById('onb-title').textContent = state.editingMode ? 'Редактирование' : 'Настройка';
+    document.getElementById('onb-subtitle').textContent = state.editingMode ? 'Обновите параметры учёта' : 'Заполните базовые данные — это займёт минуту';
+    document.getElementById('onboarding-save').textContent = state.editingMode ? 'Сохранить изменения' : 'Сохранить и начать';
+    renderOnboardingForm();
+  }
+
+  function renderOnboardingForm() {
+    const d = state.onboardingData;
+
+    document.querySelectorAll('[data-pay-type]').forEach(el => {
+      el.classList.toggle('selected', el.dataset.payType === d.paymentType);
+    });
+
+    const rateLabel = document.getElementById('rate-label');
+    const rateInput = document.getElementById('rate-input');
+    rateInput.value = d.rate;
+    if (d.paymentType === 'hourly') { rateLabel.textContent = 'Ставка за час (₽)'; rateInput.placeholder = 'например, 500'; }
+    else if (d.paymentType === 'shift') { rateLabel.textContent = 'Ставка за смену (₽)'; rateInput.placeholder = 'например, 3000'; }
+    else { rateLabel.textContent = 'Оклад в месяц (₽)'; rateInput.placeholder = 'например, 60000'; }
+
+    const scheduleCard = document.getElementById('schedule-card');
+    const scheduleOpts = ['5/2','2/2','1/3','custom'].map(sch => `
+      <div class="option ${d.schedule === sch ? 'selected' : ''}" data-schedule="${sch}">
+        <div><div class="label">${scheduleLabel(sch)}</div><div class="sub">${scheduleSub(sch)}</div></div>
+        <div class="check"></div>
+      </div>`).join('');
+
+    scheduleCard.innerHTML = `
+      <h2>Рабочий график</h2>
+      <div class="desc">Выберите ваш график работы</div>
+      <div class="option-group" style="margin-top:0">${scheduleOpts}</div>`;
+      
+    document.querySelectorAll('[data-schedule]').forEach(el => {
+      el.onclick = () => {
+        state.onboardingData.schedule = el.dataset.schedule;
+        document.querySelectorAll('[data-schedule]').forEach(o => o.classList.remove('selected'));
+        el.classList.add('selected');
+      };
+    });
+
+    document.getElementById('work-start').value = d.workStart;
+    document.getElementById('work-end').value = d.workEnd;
+    document.getElementById('lunch-checkbox').classList.toggle('checked', d.hasLunch);
+    document.getElementById('lunch-time-wrapper').style.display = d.hasLunch ? 'block' : 'none';
+    document.getElementById('lunch-start').value = d.lunchStart;
+    document.getElementById('lunch-end').value = d.lunchEnd;
+
+    document.getElementById('advance-checkbox').classList.toggle('checked', d.hasAdvance);
+    document.getElementById('advance-day-wrapper').style.display = d.hasAdvance ? 'block' : 'none';
+    document.getElementById('advance-day-select').value = d.advanceDay;
+    document.getElementById('salary-day-select').value = String(d.salaryDay);
+  }
+
+  function scheduleLabel(s) { return { '5/2':'5/2 — будни','2/2':'2/2 — два через два','1/3':'1/3 — один через три','custom':'Произвольный' }[s]; }
+  function scheduleSub(s) { return { '5/2':'Пн–Пт работа, Сб–Вс выходные','2/2':'2 рабочих, 2 выходных','1/3':'1 рабочий, 3 выходных','custom':'Отмечаю рабочие дни вручную' }[s]; }
+
+  function saveSettings() {
+    const d = state.onboardingData;
+    if (!d.rate || d.rate <= 0) { showToast('Введите корректную ставку'); return; }
+    
+    state.settings = {
+      paymentType: d.paymentType,
+      rate: +d.rate,
+      schedule: d.schedule,
+      workStart: d.workStart,
+      workEnd: d.workEnd,
+      hasLunch: d.hasLunch,
+      lunchStart: d.hasLunch ? d.lunchStart : null,
+      lunchEnd: d.hasLunch ? d.lunchEnd : null,
+      advanceDay: d.hasAdvance ? +d.advanceDay : null,
+      salaryDay: d.salaryDay === 'end' ? 'end' : +d.salaryDay
+    };
+    saveData();
+    state.editingMode = false;
+    showScreen('calendar');
+    showToast('Настройки сохранены');
+  }
+
+  // ============= ГЛАВНЫЙ ЭКРАН =============
+  function renderTodayWidget() {
+    const today = new Date();
+    const widget = document.getElementById('today-widget');
+    const subtitle = document.getElementById('today-subtitle');
+    
+    const dayData = getDayData(today);
+    const progressData = calculateTodayProgress(today);
+    
+    subtitle.textContent = `Сегодня · ${today.getDate()} ${MONTHS_GEN[today.getMonth()]}`;
+    
+    if (!progressData.isWork) {
+      let msg = "Выходной! Отдыхайте 😴";
+      if (dayData.type === 'sick') msg = "Больничный 🤒 Выздоравливайте!";
+      if (dayData.type === 'vacation') msg = "Отпуск 🌴 Приятного отдыха!";
+      
+      widget.innerHTML = `
+        <div class="tw-top">
+          <div class="label">Статус дня</div>
+        </div>
+        <div class="dayoff-msg">${msg}</div>
+      `;
+      return;
+    }
+    
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    let statusText = "";
+    
+    if (progressData.progress === 0) statusText = "Рабочий день ещё не начался";
+    else if (progressData.progress === 100) statusText = "Рабочий день завершён!";
+    else {
+      const hrs = Math.floor(progressData.remainingMins / 60);
+      const mins = Math.round(progressData.remainingMins % 60);
+      statusText = `Осталось ${hrs > 0 ? hrs + 'ч ' : ''}${mins}м`;
+    }
+    
+    widget.innerHTML = `
+      <div class="tw-top">
+        <div class="label">Заработано сегодня</div>
+        <div class="time-now">⏱ ${timeStr}</div>
+      </div>
+      <div class="amount">${Math.round(progressData.earnedNow).toLocaleString('ru-RU')} <span class="suffix">₽</span></div>
+      <div class="progress">
+        <div class="progress-bar"><div class="progress-fill" style="width:${progressData.progress}%"></div></div>
+        <div class="progress-text">
+          <span>из ${Math.round(progressData.dailyEarned).toLocaleString('ru-RU')} ₽ за день</span>
+          <span>${statusText}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCalendar() {
+    if (!state.settings) return;
+    const year = state.currentMonth.getFullYear();
+    const month = state.currentMonth.getMonth();
+    const today = new Date();
+
+    const earned = calculateEarnedToDate(year, month, today);
+    const possible = calculateMonthPlan(year, month);
+    document.getElementById('mw-earned').textContent = formatMoney(earned);
+    document.getElementById('mw-possible').textContent = formatMoney(possible);
+    const mwProgress = possible > 0 ? (earned / possible) * 100 : 0;
+    document.getElementById('mw-progress').style.width = `${Math.min(100, mwProgress)}%`;
+
+    document.getElementById('cal-month-name').textContent = `${MONTHS_NOM[month]} ${year}`;
+    const daysContainer = document.getElementById('cal-days');
+    daysContainer.innerHTML = '';
+
+    const firstDay = new Date(year, month, 1);
+    let firstDayOfWeek = firstDay.getDay();
+    firstDayOfWeek = firstDayOfWeek === 0 ? 6 : firstDayOfWeek - 1;
+
+    for (let i = 0; i < firstDayOfWeek; i++) {
+      const el = document.createElement('div');
+      el.className = 'day empty';
+      daysContainer.appendChild(el);
+    }
+
+    const dim = daysInMonth(year, month);
+    const salDayNum = getSalaryDayNumber(state.settings, year, month);
+
+    for (let d = 1; d <= dim; d++) {
+      const date = new Date(year, month, d);
+      const dayData = getDayData(date);
+      const el = document.createElement('div');
+      
+      el.className = `day ${dayData.type}`;
+      if (dayData.type === 'work') {
+        const key = formatDateKey(date);
+        if (state.customDays[key] && (state.customDays[key].workStart || state.customDays[key].hasLunch !== undefined)) {
+          el.classList.add('custom');
+        }
+      }
+      
+      el.innerHTML = `<span>${d}</span>`;
+      if (isSameDate(date, today)) el.classList.add('today');
+
+      const dots = [];
+      if (state.settings.advanceDay !== null && d === state.settings.advanceDay) dots.push('<div class="dot advance"></div>');
+      if (d === salDayNum) dots.push('<div class="dot salary"></div>');
+      if (dots.length) el.innerHTML += `<div class="dots">${dots.join('')}</div>`;
+
+      el.onclick = () => openDayModal(date);
+      daysContainer.appendChild(el);
+    }
+  }
+
+  // ============= МОДАЛКА ДНЯ =============
+  function openDayModal(date) {
+    state.selectedDate = date;
+    document.getElementById('day-modal-date').textContent = `${date.getDate()} ${MONTHS_GEN[date.getMonth()]} ${date.getFullYear()}`;
+    
+    const dayData = getDayData(date);
+    
+    document.querySelectorAll('.day-type-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.type === dayData.type);
+    });
+    
+    document.getElementById('custom-time-block').classList.toggle('active', dayData.type === 'work');
+    document.getElementById('custom-time-checkbox').classList.remove('checked');
+    document.getElementById('custom-time-inputs').style.display = 'none';
+    
+    document.getElementById('day-modal').classList.add('active');
+  }
+
+  function saveDayModal() {
+    if (!state.selectedDate) return;
+    const key = formatDateKey(state.selectedDate);
+    const defaultType = isWorkDayBySchedule(state.selectedDate, state.settings) ? 'work' : 'dayoff';
+    
+    const type = document.querySelector('.day-type-btn.active')?.dataset.type;
+    if (!type) return;
+
+    const useCustomTime = document.getElementById('custom-time-checkbox').classList.contains('checked');
+    
+    if (type === defaultType && !useCustomTime) {
+      delete state.customDays[key];
+    } else {
+      let customData = { type };
+      if (type === 'work' && useCustomTime) {
+        customData.workStart = document.getElementById('custom-work-start').value;
+        customData.workEnd = document.getElementById('custom-work-end').value;
+        customData.hasLunch = document.getElementById('custom-lunch-checkbox').classList.contains('checked');
+        if (customData.hasLunch) {
+          customData.lunchStart = document.getElementById('custom-lunch-start').value;
+          customData.lunchEnd = document.getElementById('custom-lunch-end').value;
+        }
+      }
+      state.customDays[key] = customData;
+    }
+    
+    saveData();
+    closeDayModal();
+    renderCalendar();
+    renderTodayWidget();
+    showToast('День обновлён');
+  }
+
+  // ============= СТАТИСТИКА =============
+  function renderStats() {
+    if (!state.settings) return;
+    const year = state.statsMonth.getFullYear();
+    const month = state.statsMonth.getMonth();
+    const today = new Date(); today.setHours(0,0,0,0);
+
+    document.getElementById('stats-month-name').textContent = `${MONTHS_NOM[month]} ${year}`;
+
+    const plan = calculateMonthPlan(year, month);
+    const isCurrent = year === today.getFullYear() && month === today.getMonth();
+    const isPast = new Date(year, month + 1, 0) < today;
+
+    let earned = 0, workDaysPassed = 0;
+    if (isCurrent) {
+      earned = calculateEarnedToDate(year, month, today);
+      for (let d = 1; d <= today.getDate(); d++) {
+        if (getDayType(new Date(year, month, d)) === 'work') workDaysPassed++;
+      }
+    } else if (isPast) {
+      earned = plan;
+      workDaysPassed = countWorkDaysInMonth(year, month);
+    }
+
+    const totalWorkDays = countWorkDaysInMonth(year, month);
+    const progress = totalWorkDays > 0 ? (workDaysPassed / totalWorkDays) * 100 : 0;
+
+    document.getElementById('stats-earned').textContent = formatMoney(earned);
+    document.getElementById('stats-plan').textContent = `из ${formatMoney(plan)} план`;
+    document.getElementById('progress-fill').style.width = `${Math.min(100, progress)}%`;
+    document.getElementById('progress-text').innerHTML = `<span>Отработано ${workDaysPassed} из ${totalWorkDays} дней</span><span>${Math.round(progress)}%</span>`;
+
+    renderPayouts();
+  }
+
+  function renderPayouts() {
+    const container = document.getElementById('payouts-list');
+    const today = new Date(); today.setHours(0,0,0,0);
+    const payouts = getNextPayouts(today, 4);
+
+    if (payouts.length === 0) {
+      container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-dim);font-size:13px">Нет предстоящих выплат</div>';
+      return;
+    }
+    container.innerHTML = payouts.map(p => `
+      <div class="payout-item">
+        <div>
+          <div class="type"><span class="badge ${p.kind}"></span>${p.type}</div>
+          <div class="date">${p.dateStr}</div>
+        </div>
+        <div class="sum">${formatMoney(p.amount)}</div>
+      </div>`).join('');
+  }
+
+  function getNextPayouts(fromDate, count) {
+    const result = [];
+    const date = new Date(fromDate);
+    let iter = 0;
+    while (result.length < count && iter < 400) {
+      iter++;
+      const year = date.getFullYear();
+      const month = date.getMonth();
+      const day = date.getDate();
+      const plan = calculateMonthPlan(year, month);
+      const half = plan / 2;
+
+      if (state.settings.advanceDay !== null) {
+        const ad = Math.min(state.settings.advanceDay, daysInMonth(year, month));
+        if (day === ad) {
+          result.push({ kind: 'advance', type: 'Аванс', dateStr: `${day} ${MONTHS_GEN[month]} ${year}`, amount: half });
+          if (result.length >= count) break;
+        }
+      }
+      const sd = getSalaryDayNumber(state.settings, year, month);
+      if (day === sd) {
+        const advance = state.settings.advanceDay !== null ? half : 0;
+        result.push({ kind: 'salary', type: 'Зарплата', dateStr: `${day} ${MONTHS_GEN[month]} ${year}`, amount: plan - advance });
+        if (result.length >= count) break;
+      }
+      date.setDate(date.getDate() + 1);
+    }
+    return result;
+  }
+
+  // ============= НАСТРОЙКИ =============
+  function renderSettings() {
+    if (!state.settings) return;
+    const s = state.settings;
+    const payTypeLabel = { hourly:'Почасовая', shift:'Посменная', salary:'Оклад' }[s.paymentType];
+    let rateStr;
+    if (s.paymentType === 'hourly') rateStr = `${s.rate} ₽/час`;
+    else if (s.paymentType === 'shift') rateStr = `${s.rate} ₽/смена`;
+    else rateStr = `${s.rate} ₽/мес`;
+
+    const advanceStr = s.advanceDay === null ? 'Без аванса' : `${s.advanceDay} число`;
+    const salaryStr = s.salaryDay === 'end' ? 'Конец месяца' : `${s.salaryDay} число`;
+    const lunchStr = s.hasLunch ? `${s.lunchStart}–${s.lunchEnd}` : 'Нет';
+
+    document.getElementById('settings-content').innerHTML = `
+      <div class="section-title" style="margin-top:0">Параметры</div>
+      <div class="glass stat-card">
+        <div class="settings-row"><span class="key">Тип оплаты</span><span class="val">${payTypeLabel}</span></div>
+        <div class="settings-row"><span class="key">Ставка</span><span class="val">${rateStr}</span></div>
+        <div class="settings-row"><span class="key">График</span><span class="val">${scheduleLabel(s.schedule)}</span></div>
+      </div>
+      <div class="section-title">Рабочий день</div>
+      <div class="glass stat-card">
+        <div class="settings-row"><span class="key">Время работы</span><span class="val">${s.workStart} – ${s.workEnd}</span></div>
+        <div class="settings-row"><span class="key">Обед</span><span class="val">${lunchStr}</span></div>
+      </div>
+      <div class="section-title">Выплаты</div>
+      <div class="glass stat-card">
+        <div class="settings-row"><span class="key">Аванс</span><span class="val">${advanceStr}</span></div>
+        <div class="settings-row"><span class="key">Зарплата</span><span class="val">${salaryStr}</span></div>
+      </div>
+      <div style="margin-top:24px;display:flex;flex-direction:column;gap:10px">
+        <button class="btn btn-ghost" id="btn-edit">Редактировать настройки</button>
+        <button class="btn btn-danger" id="btn-reset">Сбросить все данные</button>
+      </div>`;
+      
+    document.getElementById('btn-edit').onclick = () => {
+      state.editingMode = true;
+      setupOnboarding();
+      showScreen('onboarding');
+    };
+    document.getElementById('btn-reset').onclick = openConfirmModal;
+  }
+
+  function openConfirmModal() {
+    document.getElementById('confirm-modal').classList.add('active');
+    document.getElementById('confirm-yes').onclick = () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state.settings = null;
+      state.customDays = {};
+      state.editingMode = false;
+      closeConfirmModal();
+      setupOnboarding();
+      showScreen('onboarding');
+      showToast('Данные сброшены');
+    };
+    document.getElementById('confirm-no').onclick = closeConfirmModal;
+  }
+  function closeConfirmModal() { document.getElementById('confirm-modal').classList.remove('active'); }
+
+  // ============= ОБРАБОТЧИКИ =============
+  function setupNavigation() {
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.onclick = () => showScreen(btn.dataset.page);
+    });
+    document.getElementById('cal-prev').onclick = () => {
+      state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() - 1, 1);
+      renderCalendar();
+    };
+    document.getElementById('cal-next').onclick = () => {
+      state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() + 1, 1);
+      renderCalendar();
+    };
+    document.getElementById('stats-prev').onclick = () => {
+      state.statsMonth = new Date(state.statsMonth.getFullYear(), state.statsMonth.getMonth() - 1, 1);
+      renderStats();
+    };
+    document.getElementById('stats-next').onclick = () => {
+      state.statsMonth = new Date(state.statsMonth.getFullYear(), state.statsMonth.getMonth() + 1, 1);
+      renderStats();
+    };
+  }
+
+  function setupModals() {
+    document.querySelectorAll('.modal-backdrop').forEach(m => {
+      m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('active'); });
+    });
+    document.getElementById('day-modal-close').onclick = () => document.getElementById('day-modal').classList.remove('active');
+    document.getElementById('day-modal-save').onclick = saveDayModal;
+
+    document.querySelectorAll('.day-type-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.day-type-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('custom-time-block').classList.toggle('active', btn.dataset.type === 'work');
+      };
+    });
+
+    document.getElementById('custom-time-toggle').onclick = () => {
+      const cb = document.getElementById('custom-time-checkbox');
+      cb.classList.toggle('checked');
+      const isChecked = cb.classList.contains('checked');
+      document.getElementById('custom-time-inputs').style.display = isChecked ? 'block' : 'none';
+      
+      if (isChecked) {
+        const def = state.settings;
+        document.getElementById('custom-work-start').value = def.workStart;
+        document.getElementById('custom-work-end').value = def.workEnd;
+        document.getElementById('custom-lunch-checkbox').classList.toggle('checked', def.hasLunch);
+        document.getElementById('custom-lunch-inputs').style.display = def.hasLunch ? 'block' : 'none';
+        document.getElementById('custom-lunch-start').value = def.lunchStart;
+        document.getElementById('custom-lunch-end').value = def.lunchEnd;
+      }
+    };
+
+    document.getElementById('custom-lunch-toggle').onclick = () => {
+      const cb = document.getElementById('custom-lunch-checkbox');
+      cb.classList.toggle('checked');
+      document.getElementById('custom-lunch-inputs').style.display = cb.classList.contains('checked') ? 'block' : 'none';
+    };
+  }
+
+  function setupOnboardingHandlers() {
+    document.querySelectorAll('[data-pay-type]').forEach(el => {
+      el.onclick = () => { state.onboardingData.paymentType = el.dataset.payType; renderOnboardingForm(); };
+    });
+    document.getElementById('rate-input').addEventListener('input', e => { state.onboardingData.rate = +e.target.value || 0; });
+
+    document.getElementById('work-start').addEventListener('change', e => state.onboardingData.workStart = e.target.value);
+    document.getElementById('work-end').addEventListener('change', e => state.onboardingData.workEnd = e.target.value);
+    document.getElementById('lunch-checkbox-row').onclick = () => {
+      state.onboardingData.hasLunch = !state.onboardingData.hasLunch;
+      renderOnboardingForm();
+    };
+    document.getElementById('lunch-start').addEventListener('change', e => state.onboardingData.lunchStart = e.target.value);
+    document.getElementById('lunch-end').addEventListener('change', e => state.onboardingData.lunchEnd = e.target.value);
+
+    document.getElementById('advance-checkbox-row').onclick = () => {
+      state.onboardingData.hasAdvance = !state.onboardingData.hasAdvance;
+      renderOnboardingForm();
+    };
+    document.getElementById('advance-day-select').onchange = (e) => state.onboardingData.advanceDay = +e.target.value;
+    document.getElementById('salary-day-select').onchange = (e) => {
+      const v = e.target.value;
+      state.onboardingData.salaryDay = v === 'end' ? 'end' : +v;
+    };
+    document.getElementById('onboarding-save').onclick = saveSettings;
+  }
+
+  function populateDaySelects() {
+    const advSel = document.getElementById('advance-day-select');
+    const salSel = document.getElementById('salary-day-select');
+    let opts = '';
+    for (let i = 1; i <= 31; i++) opts += `<option value="${i}">${i} число</option>`;
+    advSel.innerHTML = opts;
+    salSel.innerHTML = opts + `<option value="end">Конец месяца (30/31)</option>`;
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  initApp();
+</script>
+</body>
+</html>
